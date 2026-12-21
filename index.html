@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>diffthread — see exactly what changed</title>
+<meta name="description" content="A private text diff studio in your browser. Paste or drop two texts, see line and word changes side by side, copy a unified patch. Nothing is uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c1a17'/%3E%3Cpath d='M7 11h13M7 16h9M7 21h15' stroke='%23faf6ef' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='24' cy='16' r='3' fill='%23e4572e'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#" aria-label="diffthread home">
+    <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><i></i></span>
+    diffthread
+  </a>
+  <p class="privacy-pill"><span class="dot" aria-hidden="true"></span> Nothing leaves your browser</p>
+  <nav class="top-links">
+    <a href="#how">How it works</a>
+    <a href="https://github.com/codewithkrrish/diffthread" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>See exactly<br>what <em>changed.</em></h1>
+    <div class="hero-side">
+      <p>Paste two versions of anything — config, code, an essay draft, a contract clause — and diffthread stitches them together line by line, then highlights the exact words that moved. No account, no upload, no waiting.</p>
+      <button class="btn btn-accent" id="hero-sample" type="button">Try the sample</button>
+    </div>
+  </section>
+
+  <section class="studio" aria-label="Diff studio">
+    <div class="toolbar">
+      <div class="view-toggle" role="group" aria-label="Diff view">
+        <button type="button" id="view-split" class="toggle-btn is-active" aria-pressed="true">Split</button>
+        <button type="button" id="view-unified" class="toggle-btn" aria-pressed="false">Unified</button>
+      </div>
+
+      <div class="toolbar-options">
+        <label class="check"><input type="checkbox" id="opt-whitespace"> Ignore whitespace</label>
+        <label class="check"><input type="checkbox" id="opt-case"> Ignore case</label>
+        <label class="check"><input type="checkbox" id="opt-blank"> Ignore blank lines</label>
+        <label class="check"><input type="checkbox" id="opt-context"> Changes only</label>
+      </div>
+
+      <div class="toolbar-actions">
+        <button type="button" class="btn btn-ghost" id="btn-swap" title="Swap the two sides">Swap</button>
+        <button type="button" class="btn btn-ghost" id="btn-sample">Sample</button>
+        <button type="button" class="btn btn-ghost" id="btn-clear">Clear</button>
+      </div>
+    </div>
+
+    <div class="editors">
+      <div class="editor" id="editor-a">
+        <div class="editor-head">
+          <span class="side-tag side-tag-a">Original</span>
+          <input class="name-input" id="name-a" type="text" value="original" aria-label="Original file name" spellcheck="false">
+          <span class="editor-meta" id="meta-a">0 lines</span>
+          <button type="button" class="btn btn-small" id="open-a">Open file</button>
+          <input type="file" id="file-a" hidden>
+        </div>
+        <textarea id="text-a" placeholder="Paste the original text here, or drop a file onto this panel…" spellcheck="false" aria-label="Original text"></textarea>
+        <div class="drop-hint" aria-hidden="true">Drop to load</div>
+      </div>
+
+      <div class="stitch" aria-hidden="true"></div>
+
+      <div class="editor" id="editor-b">
+        <div class="editor-head">
+          <span class="side-tag side-tag-b">Changed</span>
+          <input class="name-input" id="name-b" type="text" value="changed" aria-label="Changed file name" spellcheck="false">
+          <span class="editor-meta" id="meta-b">0 lines</span>
+          <button type="button" class="btn btn-small" id="open-b">Open file</button>
+          <input type="file" id="file-b" hidden>
+        </div>
+        <textarea id="text-b" placeholder="Paste the changed text here, or drop a file onto this panel…" spellcheck="false" aria-label="Changed text"></textarea>
+        <div class="drop-hint" aria-hidden="true">Drop to load</div>
+      </div>
+    </div>
+
+    <div class="statsbar">
+      <div class="stats" id="stats" aria-live="polite">
+        <span class="stat stat-add"><strong id="stat-added">+0</strong> added</span>
+        <span class="stat stat-del"><strong id="stat-removed">−0</strong> removed</span>
+        <span class="stat stat-change"><strong id="stat-changed">~0</strong> changed</span>
+        <span class="stat stat-sim"><strong id="stat-similarity">—</strong> similar</span>
+      </div>
+      <div class="similarity-track" aria-hidden="true"><div class="similarity-fill" id="similarity-fill"></div></div>
+      <div class="stats-actions">
+        <button type="button" class="btn btn-ghost" id="btn-prev" title="Jump to previous change">↑ Prev</button>
+        <button type="button" class="btn btn-ghost" id="btn-next" title="Jump to next change">Next ↓</button>
+        <button type="button" class="btn btn-ghost" id="btn-copy">Copy patch</button>
+        <button type="button" class="btn btn-ghost" id="btn-download">Download .diff</button>
+        <button type="button" class="btn btn-accent" id="btn-share">Share link</button>
+      </div>
+    </div>
+
+    <div class="result-wrap">
+      <div class="result" id="result"></div>
+      <div class="result-empty" id="result-empty">
+        <p class="empty-title">Your diff will appear here</p>
+        <p>Add text on both sides — or hit <button type="button" class="link-btn" id="empty-sample">Sample</button> to see it work. The comparison updates as you type.</p>
+      </div>
+      <div class="result-identical" id="result-identical" hidden>
+        <p class="empty-title">No differences</p>
+        <p>Both sides match under the current options. Try turning an “ignore” toggle off if you expected a change.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="how" id="how">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li>
+        <span class="step-no">1</span>
+        <h3>Drop both versions in</h3>
+        <p>Paste text or drop files straight onto either panel. Names are editable — they end up in the patch header.</p>
+      </li>
+      <li>
+        <span class="step-no">2</span>
+        <h3>Read the thread</h3>
+        <p>Lines are matched with a Myers diff (the same family git uses). Changed lines get a second, word-level pass so you see the exact words, not just the line.</p>
+      </li>
+      <li>
+        <span class="step-no">3</span>
+        <h3>Take it with you</h3>
+        <p>Copy a standard unified patch, download a <code>.diff</code> file, or share a link that carries both texts in the URL itself.</p>
+      </li>
+    </ol>
+
+    <div class="notes">
+      <article>
+        <h3>Private by construction</h3>
+        <p>There is no server side to this page. The diff runs in your tab, files are read locally, and a share link keeps the text in the URL fragment — the part browsers never send to a server. Still, think twice before sharing a link containing secrets; anyone holding it can read it.</p>
+      </article>
+      <article>
+        <h3>Honest limits</h3>
+        <p>Very large files (tens of thousands of lines that share almost nothing) can take a moment — Myers is fast on similar texts, slower on total rewrites. Binary files aren't diffed; drop text only. Line pairing for word highlights is positional, so a heavily rewritten block may pair lines that don't truly correspond.</p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>diffthread — built by <a href="https://github.com/codewithkrrish" target="_blank" rel="noopener">Krrish</a> · <a href="https://www.instagram.com/espreesio" target="_blank" rel="noopener">Instagram @espreesio</a></p>
+  <p class="footer-note">MIT licensed. Fork it, host it, diff in peace.</p>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
